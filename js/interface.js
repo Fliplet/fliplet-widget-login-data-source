@@ -15,7 +15,9 @@ var $loggedOutUserTime = $('#logged-out-user-time');
 var minutesInHour = 60;
 var currentDataSource;
 var initialLoadingDone = false;
-var defaultExpireTimeout = 2880;
+// The API caps verification codes at 10 minutes, whatever is saved here
+var defaultExpireTimeout = 10;
+var maxExpireTimeout = 10;
 var loginActionProvider;
 var registrationActionProvider;
 
@@ -219,38 +221,23 @@ function initDataSourceProvider(currentDataSourceId) {
   });
 }
 
-// Converts minutes to hours or days or weeks
-function setReadableExpirePeriod(value) {
-  var timeInterval = '1';
+function clampExpireTimeout(value) {
+  var minutes = parseInt(value, 10);
 
-  if (value % 60 === 0 && value > 0) {
-    // Converts to hours
-    value = value / 60;
-    timeInterval = '60';
-
-    if (value % 24 === 0) {
-      // Converts to days
-      value = value / 24;
-      timeInterval = '1440';
-
-      if (value % 7 === 0) {
-        // Converts to weeks
-        value = value / 7;
-        timeInterval = '10080';
-      }
-    }
+  if (!minutes || minutes < 1) {
+    return defaultExpireTimeout;
   }
 
-  $('#expire-timeout').val(value);
-  $('#time-value').val(timeInterval);
+  return Math.min(minutes, maxExpireTimeout);
 }
 
-// Converts time to minutes depending on selected hours or days or weeks
-function convertTimeToMinutes() {
-  var inputValue = $('#expire-timeout').val();
-  var selectValue = $('#time-value').val();
+function setReadableExpirePeriod(value) {
+  $('#expire-timeout').val(clampExpireTimeout(value));
+  $('#time-value').val('1');
+}
 
-  return inputValue * selectValue;
+function convertTimeToMinutes() {
+  return clampExpireTimeout($('#expire-timeout').val());
 }
 
 // Shows warning if security setting are not configured correctly
