@@ -276,21 +276,22 @@ function save(notifyComplete) {
 
   if (currentDataSource) {
     var definition = currentDataSource.definition || {};
-    var validation = {
-      email: {
-        domain: false,
-        expire: convertTimeToMinutes(),
-        domains: [],
-        template: {
-          to: [],
-          html: data.emailTemplate || defaultEmailTemplate,
-          subject: 'Validate your email address'
-        },
-        toColumn: data.emailColumn,
-        matchColumn: data.emailColumn,
-        passwordColumn: data.passColumn
-      }
-    };
+    var validation = definition.validation || {};
+
+    // Keep what this screen doesn't show, e.g. the SMS settings
+    validation.email = Object.assign({}, validation.email, {
+      domain: false,
+      expire: convertTimeToMinutes(),
+      domains: [],
+      template: {
+        to: [],
+        html: data.emailTemplate || defaultEmailTemplate,
+        subject: 'Validate your email address'
+      },
+      toColumn: data.emailColumn,
+      matchColumn: data.emailColumn,
+      passwordColumn: data.passColumn
+    });
 
     definition.validation = validation;
 
