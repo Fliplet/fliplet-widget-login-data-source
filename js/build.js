@@ -222,7 +222,7 @@ Fliplet.Widget.instance('login-ds', function(data) {
   function resetFromDataSource(dataSourceId, where) {
     return Fliplet.DataSources.connect(data.dataSource, { offline: false })
       .then(function(dataSource) {
-        return dataSource.sendValidation({ type: 'email', where: where });
+        return dataSource.sendValidation({ type: 'email', where: where, codeFormat: 'alphanumeric' });
       });
   }
 
@@ -755,7 +755,7 @@ Fliplet.Widget.instance('login-ds', function(data) {
           var where = {};
 
           where[data.emailColumn] = resetEmail;
-          dataSource.sendValidation({ type: 'email', where: where })
+          dataSource.sendValidation({ type: 'email', where: where, codeFormat: 'alphanumeric' })
             .then(function() {
               $container.find('.pin-code-field').val('');
               $container.find('.pin-sent-success').removeClass('hidden');

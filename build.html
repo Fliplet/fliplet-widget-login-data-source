@@ -91,7 +91,7 @@
         <form class="form-horizontal form-verify-code">
           <p class="instruction" data-translate="[html]widgets.login.dataSource.verify.instruction">A verification code was sent to <span class="verify-user-email"></span>.</p>
           <div class="input-wrapper">
-            <input type="text" class="form-control pin-code-field focus-outline" data-translate="[placeholder]widgets.login.dataSource.verify.codePlaceholder" placeholder="Enter verification code" />
+            <input type="text" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" autocorrect="off" spellcheck="false" class="form-control pin-code-field focus-outline" data-translate="[placeholder]widgets.login.dataSource.verify.codePlaceholder" placeholder="Enter verification code" />
             <span class="text-primary fa fa-angle-left back start"></span>
           </div>
           <p class="text-danger pin-verify-error hidden" data-translate="widgets.login.dataSource.verify.mismatch">You entered the wrong code or the code expired. Please try again or request a new code.</p>
