@@ -18,6 +18,7 @@ var initialLoadingDone = false;
 // The API caps verification codes at 10 minutes, whatever is saved here
 var defaultExpireTimeout = 10;
 var maxExpireTimeout = 10;
+var lastValidExpireTimeout = defaultExpireTimeout;
 var loginActionProvider;
 var registrationActionProvider;
 
@@ -241,7 +242,8 @@ function clampExpireTimeout(value) {
 
 // Older settings can hold longer periods (e.g. 2880), shown as the 10-minute cap
 function setExpireTimeout(value) {
-  $('#expire-timeout').val(clampExpireTimeout(value));
+  lastValidExpireTimeout = clampExpireTimeout(value);
+  $('#expire-timeout').val(lastValidExpireTimeout);
   toggleExpireTimeoutError(false);
 }
 
@@ -258,17 +260,38 @@ function getExpireTimeout() {
   return minutes >= 1 && minutes <= maxExpireTimeout ? minutes : null;
 }
 
+// The field is hidden and unused while password reset is off, so keep the last valid value then
+function getExpireTimeoutToSave() {
+  if (!$('#allow_reset').prop('checked')) {
+    return lastValidExpireTimeout;
+  }
+
+  return getExpireTimeout();
+}
+
 function toggleExpireTimeoutError(show) {
   $('.expire-timeout-settings').toggleClass('has-error', show);
   $('.expire-timeout-error').toggleClass('hidden', !show);
 }
 
+function blockSaveForExpireTimeout() {
+  toggleExpireTimeoutError(true);
+
+  if (typeof Fliplet.Widget.resetSaveButtonLabel === 'function') {
+    Fliplet.Widget.resetSaveButtonLabel();
+  }
+}
+
 function validateExpireTimeout() {
-  var isValid = getExpireTimeout() !== null;
+  if (getExpireTimeoutToSave() === null) {
+    blockSaveForExpireTimeout();
 
-  toggleExpireTimeoutError(!isValid);
+    return false;
+  }
 
-  return isValid;
+  toggleExpireTimeoutError(false);
+
+  return true;
 }
 
 // Shows warning if security setting are not configured correctly
@@ -292,10 +315,10 @@ function checkSecurityRules() {
 }
 
 function save(notifyComplete) {
-  var expireTimeout = getExpireTimeout();
+  var expireTimeout = getExpireTimeoutToSave();
 
   if (expireTimeout === null) {
-    toggleExpireTimeoutError(true);
+    blockSaveForExpireTimeout();
 
     return Promise.resolve();
   }
@@ -496,7 +519,10 @@ $('#expire-timeout').on('keydown', function(event) {
 });
 
 $('#expire-timeout').on('input change', function() {
-  if (getExpireTimeout() !== null) {
+  var minutes = getExpireTimeout();
+
+  if (minutes !== null) {
+    lastValidExpireTimeout = minutes;
     toggleExpireTimeoutError(false);
   }
 });
