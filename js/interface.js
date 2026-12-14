@@ -70,12 +70,20 @@ tinymce.init({
 
 // 1. Fired from Fliplet Studio when the external save button is clicked
 Fliplet.Widget.onSaveRequest(function() {
+  if (!validateExpireTimeout()) {
+    return;
+  }
+
   dataSourceProvider.forwardSaveRequest();
 });
 
 // 2. Fired when the user submits the form
 $('form').submit(function(event) {
   event.preventDefault();
+
+  if (!validateExpireTimeout()) {
+    return;
+  }
 
   if (isPublicApp && (!data.registrationAction || data.registrationAction.page === 'none')) {
     Fliplet.Modal.alert({
@@ -231,13 +239,36 @@ function clampExpireTimeout(value) {
   return Math.min(minutes, maxExpireTimeout);
 }
 
-function setReadableExpirePeriod(value) {
+// Older settings can hold longer periods (e.g. 2880), shown as the 10-minute cap
+function setExpireTimeout(value) {
   $('#expire-timeout').val(clampExpireTimeout(value));
-  $('#time-value').val('1');
+  toggleExpireTimeoutError(false);
 }
 
-function convertTimeToMinutes() {
-  return clampExpireTimeout($('#expire-timeout').val());
+// Returns the minutes typed, or null unless it is a whole number from 1 to 10
+function getExpireTimeout() {
+  var value = String($('#expire-timeout').val() || '').trim();
+
+  if (!/^\d+$/.test(value)) {
+    return null;
+  }
+
+  var minutes = parseInt(value, 10);
+
+  return minutes >= 1 && minutes <= maxExpireTimeout ? minutes : null;
+}
+
+function toggleExpireTimeoutError(show) {
+  $('.expire-timeout-settings').toggleClass('has-error', show);
+  $('.expire-timeout-error').toggleClass('hidden', !show);
+}
+
+function validateExpireTimeout() {
+  var isValid = getExpireTimeout() !== null;
+
+  toggleExpireTimeoutError(!isValid);
+
+  return isValid;
 }
 
 // Shows warning if security setting are not configured correctly
@@ -261,10 +292,18 @@ function checkSecurityRules() {
 }
 
 function save(notifyComplete) {
+  var expireTimeout = getExpireTimeout();
+
+  if (expireTimeout === null) {
+    toggleExpireTimeoutError(true);
+
+    return Promise.resolve();
+  }
+
   // Get and save values to data
   _.forEach(fields, function(fieldId) {
     if (fieldId === 'expireTimeout') {
-      data[fieldId] = $('#expire-timeout').val() ? convertTimeToMinutes() : defaultExpireTimeout;
+      data[fieldId] = expireTimeout;
 
       return;
     }
@@ -275,46 +314,51 @@ function save(notifyComplete) {
   var updateDataSource = Promise.resolve();
 
   if (currentDataSource) {
-    var definition = currentDataSource.definition || {};
-    var validation = definition.validation || {};
+    // Merge into the definition as it is now, not as it was when this screen opened,
+    // so settings saved elsewhere in the meantime are kept
+    updateDataSource = Fliplet.DataSources.getById(data.dataSource, { cache: false, attributes: 'definition' })
+      .then(function(freshDataSource) {
+        var definition = freshDataSource.definition || {};
+        var validation = definition.validation || {};
 
-    // Keep what this screen doesn't show, e.g. the SMS settings
-    validation.email = Object.assign({}, validation.email, {
-      domain: false,
-      expire: convertTimeToMinutes(),
-      domains: [],
-      template: {
-        to: [],
-        html: data.emailTemplate || defaultEmailTemplate,
-        subject: 'Validate your email address'
-      },
-      toColumn: data.emailColumn,
-      matchColumn: data.emailColumn,
-      passwordColumn: data.passColumn
-    });
+        // Keep what this screen doesn't show, e.g. the SMS settings
+        validation.email = Object.assign({}, validation.email, {
+          domain: false,
+          expire: expireTimeout,
+          domains: [],
+          template: {
+            to: [],
+            html: data.emailTemplate || defaultEmailTemplate,
+            subject: 'Validate your email address'
+          },
+          toColumn: data.emailColumn,
+          matchColumn: data.emailColumn,
+          passwordColumn: data.passColumn
+        });
 
-    definition.validation = validation;
+        definition.validation = validation;
 
-    // Update definition to make sure the password never gets sent
-    // to apps when fetching data for this dataSource.
-    if (data.passColumn) {
-      if (!Array.isArray(definition.exclude)) {
-        definition.exclude = [];
-      }
+        // Update definition to make sure the password never gets sent
+        // to apps when fetching data for this dataSource.
+        if (data.passColumn) {
+          if (!Array.isArray(definition.exclude)) {
+            definition.exclude = [];
+          }
 
-      definition.exclude = _.compact(_.uniq(definition.exclude.concat([data.passColumn])));
-    }
+          definition.exclude = _.compact(_.uniq(definition.exclude.concat([data.passColumn])));
+        }
 
-    // convert hours into minutes
-    definition.sessionMaxDurationMinutes = $loggedInUserTime.val() !== ''
-      ? $loggedInUserTime.val() * minutesInHour
-      : '';
-    definition.sessionIdleTimeoutMinutes = $loggedOutUserTime.val();
+        // convert hours into minutes
+        definition.sessionMaxDurationMinutes = $loggedInUserTime.val() !== ''
+          ? $loggedInUserTime.val() * minutesInHour
+          : '';
+        definition.sessionIdleTimeoutMinutes = $loggedOutUserTime.val();
 
-    // Update data source definitions
-    var options = { id: data.dataSource, definition: definition };
+        // Update data source definitions
+        var options = { id: data.dataSource, definition: definition };
 
-    updateDataSource = Fliplet.DataSources.update(options);
+        return Fliplet.DataSources.update(options);
+      });
   }
 
   data.hasSignupScreen = isPublicApp
@@ -415,7 +459,7 @@ function initializeData() {
 
   _.forEach(fields, function(fieldId) {
     if (fieldId === 'expireTimeout') {
-      setReadableExpirePeriod(data[fieldId] || defaultExpireTimeout);
+      setExpireTimeout(data[fieldId] || defaultExpireTimeout);
     } else if (data[fieldId]) {
       $('#' + fieldId).val(data[fieldId]).change();
     }
@@ -449,6 +493,12 @@ function initializeData() {
 // Preveting entering invalid values in the expiration input
 $('#expire-timeout').on('keydown', function(event) {
   return event.keyCode === 8 || /[0-9]+/.test(event.key);
+});
+
+$('#expire-timeout').on('input change', function() {
+  if (getExpireTimeout() !== null) {
+    toggleExpireTimeoutError(false);
+  }
 });
 
 $('[data-toggle="tooltip"]').tooltip();
