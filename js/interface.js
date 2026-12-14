@@ -274,12 +274,15 @@ function toggleExpireTimeoutError(show) {
   $('.expire-timeout-error').toggleClass('hidden', !show);
 }
 
-function blockSaveForExpireTimeout() {
-  toggleExpireTimeoutError(true);
-
+function resetSaveButtonLabel() {
   if (typeof Fliplet.Widget.resetSaveButtonLabel === 'function') {
     Fliplet.Widget.resetSaveButtonLabel();
   }
+}
+
+function blockSaveForExpireTimeout() {
+  toggleExpireTimeoutError(true);
+  resetSaveButtonLabel();
 }
 
 function validateExpireTimeout() {
@@ -317,11 +320,14 @@ function checkSecurityRules() {
 function save(notifyComplete) {
   var expireTimeout = getExpireTimeoutToSave();
 
+  // Autosaves from the checkboxes come straight here, without the Save button check
   if (expireTimeout === null) {
     blockSaveForExpireTimeout();
 
     return Promise.resolve();
   }
+
+  lastValidExpireTimeout = expireTimeout;
 
   // Get and save values to data
   _.forEach(fields, function(fieldId) {
@@ -397,6 +403,17 @@ function save(notifyComplete) {
         Fliplet.Studio.emit('reload-widget-instance', widgetId);
       }
     });
+  }).catch(function(error) {
+    var fallbackMessage = 'Your settings could not be saved.';
+    var message = Fliplet.parseError(error, fallbackMessage) || fallbackMessage;
+
+    // The providers close once the Save button flow reaches here, so it can't be retried in place
+    if (notifyComplete) {
+      message += ' Close and reopen these settings to try again.';
+    }
+
+    Fliplet.Modal.alert({ message: message });
+    resetSaveButtonLabel();
   });
 }
 
@@ -436,6 +453,12 @@ $('#allow_reset').on('change', function() {
   $('.reset-pass-redirect').toggleClass('hidden', !checked);
   $('.expire-timeout-settings').toggleClass('hidden', !checked);
   data.allowReset = checked;
+
+  // A value typed but never saved is dropped once the field is hidden
+  if (!checked) {
+    $('#expire-timeout').val(lastValidExpireTimeout);
+    toggleExpireTimeoutError(false);
+  }
 
   if (initialLoadingDone) {
     save();
@@ -519,10 +542,7 @@ $('#expire-timeout').on('keydown', function(event) {
 });
 
 $('#expire-timeout').on('input change', function() {
-  var minutes = getExpireTimeout();
-
-  if (minutes !== null) {
-    lastValidExpireTimeout = minutes;
+  if (getExpireTimeout() !== null) {
     toggleExpireTimeoutError(false);
   }
 });
