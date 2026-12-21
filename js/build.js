@@ -603,7 +603,11 @@ Fliplet.Widget.instance('login-ds', function(data) {
                     }),
                     Fliplet.Profile.set('email', resetEmail)
                   ]).then(function() {
-                    return Fliplet.Hooks.run('onUserVerified', { entry: entry });
+                    // The code is used up by now, so a hook that fails (one reading a data
+                    // source gets 403 until the new password is set) must not hide the reset form
+                    return Fliplet.Hooks.run('onUserVerified', { entry: entry }).catch(function(error) {
+                      console.warn('[login-ds] onUserVerified hook failed', error);
+                    });
                   });
                 })
                 .then(function() {
