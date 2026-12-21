@@ -222,7 +222,7 @@ Fliplet.Widget.instance('login-ds', function(data) {
   function resetFromDataSource(dataSourceId, where) {
     return Fliplet.DataSources.connect(data.dataSource, { offline: false })
       .then(function(dataSource) {
-        return dataSource.sendValidation({ type: 'email', where: where });
+        return dataSource.sendValidation({ type: 'email', where: where, codeFormat: 'alphanumeric' });
       });
   }
 
@@ -755,7 +755,7 @@ Fliplet.Widget.instance('login-ds', function(data) {
           var where = {};
 
           where[data.emailColumn] = resetEmail;
-          dataSource.sendValidation({ type: 'email', where: where })
+          dataSource.sendValidation({ type: 'email', where: where, codeFormat: 'alphanumeric' })
             .then(function() {
               $container.find('.pin-code-field').val('');
               $container.find('.pin-sent-success').removeClass('hidden');
@@ -772,7 +772,18 @@ Fliplet.Widget.instance('login-ds', function(data) {
             })
             .catch(function(error) {
               console.error('Error resending code', error);
-              $container.find('.pin-sent-error').text(Fliplet.parseError(error)).removeClass('hidden');
+
+              var message = Fliplet.parseError(error);
+
+              // A proxy error page parses to raw HTML, which is no message to show
+              if (!message || /<[a-z!\/][^>]*>/i.test(message)) {
+                message = T('widgets.login.dataSource.errors.unknown');
+              }
+
+              // A refused resend (e.g. the resend cooldown) keeps the link, so the user can ask again
+              $container.find('.pin-sent-error').text(message).removeClass('hidden');
+              $container.find('.resend-code').removeClass('hidden');
+              calculateElHeight($container.find('.state[data-state=verify-code]'));
             });
         });
     });
