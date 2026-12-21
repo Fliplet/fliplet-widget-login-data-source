@@ -595,6 +595,9 @@ Fliplet.Widget.instance('login-ds', function(data) {
                 requiresPasswordReset: true
               })
                 .then(function(entry) {
+                  // The reset form changes this row's password, and is refused if another reset replaces it
+                  userDataPV.resetEntryId = entry && entry.id;
+
                   return Promise.all([
                     Fliplet.App.Storage.set({
                       'fl-chat-source-id': entry.dataSourceId,
@@ -603,9 +606,11 @@ Fliplet.Widget.instance('login-ds', function(data) {
                     }),
                     Fliplet.Profile.set('email', resetEmail)
                   ]).then(function() {
-                    // The code is used up by now, so a hook that fails (one reading a data
-                    // source gets 403 until the new password is set) must not hide the reset form
-                    return Fliplet.Hooks.run('onUserVerified', { entry: entry }).catch(function(error) {
+                    // The code is used up by now, so a hook that fails, by throwing or rejecting (one
+                    // reading a data source gets 403 until the new password is set), must not hide the reset form
+                    return Promise.resolve().then(function() {
+                      return Fliplet.Hooks.run('onUserVerified', { entry: entry });
+                    }).catch(function(error) {
                       console.warn('[login-ds] onUserVerified hook failed', error);
                     });
                   });
@@ -698,7 +703,8 @@ Fliplet.Widget.instance('login-ds', function(data) {
         if (session.entries && session.entries.dataSource) {
           return Fliplet.Session.updateUserPassword({
             newPassword: newPassword,
-            passwordColumn: data.passColumn
+            passwordColumn: data.passColumn,
+            entryId: userDataPV.resetEntryId
           }).then(function onPasswordUpdateSuccess() {
             _this.removeClass('loading');
             _this.find('.btn-label').removeClass('hidden');
@@ -824,6 +830,7 @@ Fliplet.Widget.instance('login-ds', function(data) {
   function setUserDataPV(successCallback, failCallback) {
     var structure = {
       resetVerified: false,
+      resetEntryId: null,
       code: '',
       code_generated_at: '',
       email: '',
