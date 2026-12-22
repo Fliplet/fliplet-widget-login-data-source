@@ -222,7 +222,8 @@ Fliplet.Widget.instance('login-ds', function(data) {
   function resetFromDataSource(dataSourceId, where) {
     return Fliplet.DataSources.connect(data.dataSource, { offline: false })
       .then(function(dataSource) {
-        return dataSource.sendValidation({ type: 'email', where: where, codeFormat: 'alphanumeric' });
+        // The code then signs in for the password reset only
+        return dataSource.sendValidation({ type: 'email', where: where, codeFormat: 'alphanumeric', requiresPasswordReset: true });
       });
   }
 
@@ -594,6 +595,9 @@ Fliplet.Widget.instance('login-ds', function(data) {
                 requiresPasswordReset: true
               })
                 .then(function(entry) {
+                  // The reset form changes this row's password, and is refused if another reset replaces it
+                  userDataPV.resetEntryId = entry && entry.id;
+
                   return Promise.all([
                     Fliplet.App.Storage.set({
                       'fl-chat-source-id': entry.dataSourceId,
@@ -602,7 +606,13 @@ Fliplet.Widget.instance('login-ds', function(data) {
                     }),
                     Fliplet.Profile.set('email', resetEmail)
                   ]).then(function() {
-                    return Fliplet.Hooks.run('onUserVerified', { entry: entry });
+                    // The code is used up by now, so a hook that fails, by throwing or rejecting (one
+                    // reading a data source gets 403 until the new password is set), must not hide the reset form
+                    return Promise.resolve().then(function() {
+                      return Fliplet.Hooks.run('onUserVerified', { entry: entry });
+                    }).catch(function(error) {
+                      console.warn('[login-ds] onUserVerified hook failed', error);
+                    });
                   });
                 })
                 .then(function() {
@@ -693,7 +703,8 @@ Fliplet.Widget.instance('login-ds', function(data) {
         if (session.entries && session.entries.dataSource) {
           return Fliplet.Session.updateUserPassword({
             newPassword: newPassword,
-            passwordColumn: data.passColumn
+            passwordColumn: data.passColumn,
+            entryId: userDataPV.resetEntryId
           }).then(function onPasswordUpdateSuccess() {
             _this.removeClass('loading');
             _this.find('.btn-label').removeClass('hidden');
@@ -755,7 +766,7 @@ Fliplet.Widget.instance('login-ds', function(data) {
           var where = {};
 
           where[data.emailColumn] = resetEmail;
-          dataSource.sendValidation({ type: 'email', where: where, codeFormat: 'alphanumeric' })
+          dataSource.sendValidation({ type: 'email', where: where, codeFormat: 'alphanumeric', requiresPasswordReset: true })
             .then(function() {
               $container.find('.pin-code-field').val('');
               $container.find('.pin-sent-success').removeClass('hidden');
@@ -819,6 +830,7 @@ Fliplet.Widget.instance('login-ds', function(data) {
   function setUserDataPV(successCallback, failCallback) {
     var structure = {
       resetVerified: false,
+      resetEntryId: null,
       code: '',
       code_generated_at: '',
       email: '',
