@@ -8,7 +8,7 @@
     </div>
 
     <div class="fl-login-form">
-      <form class="form-horizontal form-login">
+      <form class="form-horizontal form-login" method="post" action="javascript:void(0)">
         <div class="form-group clearfix ">
           <div class="col-sm-12 fl-email">
             
@@ -70,7 +70,7 @@
   {{#if allowReset}}
     <div class="fl-restore-pass" ontouchstart="">
       <div class="state start" data-state="verify-email">
-        <form class="form-horizontal form-verify-email">
+        <form class="form-horizontal form-verify-email" method="post" action="javascript:void(0)">
           <p class="instruction" data-translate="widgets.login.dataSource.restore.instruction">To reset your password you must verify your email address.</p>
           <div class="input-wrapper">
             <input type="email" class="form-control reset-email-field focus-outline" data-translate="[placeholder]widgets.login.dataSource.verify.emailPlaceholder" placeholder="Enter your email" autocomplete="false" />
@@ -88,7 +88,7 @@
       </div>
 
       <div class="state future" data-state="verify-code">
-        <form class="form-horizontal form-verify-code">
+        <form class="form-horizontal form-verify-code" method="post" action="javascript:void(0)">
           <p class="instruction" data-translate="[html]widgets.login.dataSource.verify.instruction">A verification code was sent to <span class="verify-user-email"></span>.</p>
           <div class="input-wrapper">
             <input type="text" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" autocorrect="off" spellcheck="false" class="form-control pin-code-field focus-outline" data-translate="[placeholder]widgets.login.dataSource.verify.codePlaceholder" placeholder="Enter verification code" />
@@ -108,7 +108,7 @@
       </div>
 
       <div class="state future" data-state="reset-password">
-        <form class="form-horizontal form-reset-password">
+        <form class="form-horizontal form-reset-password" method="post" action="javascript:void(0)">
           <p class="instruction" data-translate="widgets.login.dataSource.reset.instruction">Enter your new password below.</p>
           <div class="input-wrapper">
             <input type="password" class="form-control new-password focus-outline" data-translate="[placeholder]widgets.login.dataSource.reset.newPasswordPlaceholder" placeholder="Enter your new password" autocomplete="new-password" />
